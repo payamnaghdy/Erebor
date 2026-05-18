@@ -1,5 +1,5 @@
 pub mod opcodes;
-use opcodes::{AddressingMode, OPCODES_LIST};
+use opcodes::{AddressingMode, Mnemonic, OPCODES_LIST};
 const CARRY_FLAG: u8 = 0b0000_0001;
 const ZERO_FLAG: u8 = 0b0000_0010;
 const INTERRUPT_FLAG: u8 = 0b0000_0100;
@@ -55,24 +55,21 @@ impl CPU {
 
         // Phase 3: Route directly to instruction behaviors by mnemonic name string
         match opcode.mnemonic {
-            "LDA" => {
+            Mnemonic::LDA => {
                 let addr = target_address.expect("LDA requires a valid target memory address");
                 let value = memory.cpu_read(addr);
                 self.register_a = value;
                 self.update_nz_flags(self.register_a);
             }
-            "TAX" => {
+            Mnemonic::TAX => {
                 self.register_x = self.register_a;
                 self.update_nz_flags(self.register_x);
             }
-            "BRK" => {
+            Mnemonic::BRK => {
                 // Break / system interrupt handling logic
                 return;
             }
-            _ => panic!(
-                "Instruction '{}' ({:#X}) not implemented yet.",
-                opcode.mnemonic, raw_opcode
-            ),
+            _ => panic!("Instruction not implemented yet.",),
         }
 
         // Account for how many memory bytes this instruction naturally occupies
