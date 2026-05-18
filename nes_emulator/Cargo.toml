@@ -1,0 +1,10 @@
+[package]
+name = "nes_emulator"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+mos6502_cpu = { path = "../cpu" }
+ricoh2c02_ppu = { path = "../ppu" }
+pixels = "0.17"
+winit = "0.30"

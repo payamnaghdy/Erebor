@@ -1,0 +1,4 @@
+[package]
+name = "ricoh2c02_ppu"
+version = "0.1.0"
+edition = "2021"

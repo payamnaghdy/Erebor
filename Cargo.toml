@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "cpu",
+    "ppu",
+    "nes_emulator"
+]
+resolver = "2"
