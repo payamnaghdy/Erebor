@@ -1,4 +1,6 @@
 pub mod opcodes;
+use std::u16;
+
 use opcodes::{AddressingMode, Mnemonic, OPCODES_LIST};
 
 trait StatusFlags {
@@ -47,13 +49,45 @@ pub trait CpuMemory {
     fn cpu_read(&self, addr: u16) -> u8;
     fn cpu_write(&mut self, addr: u16, data: u8);
 }
+struct ProgramCounter {
+    counter: u16,
+}
+impl Default for ProgramCounter {
+    fn default() -> Self {
+        ProgramCounter { counter: 0 }
+    }
+}
+impl ProgramCounter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn set_counter(&mut self, new_counter: u16) {
+        self.counter = new_counter;
+    }
+
+    pub fn get_counter(&self) -> u16 {
+        self.counter
+    }
+
+    pub fn step(&mut self) {
+        self.counter += 1;
+    }
+    pub fn add_bytes_consumed(&mut self, bytes: u16) {
+        self.counter += bytes;
+    }
+
+    pub fn reset(&mut self) {
+        self.set_counter(0);
+    }
+}
 
 pub struct CPU {
     pub register_a: u8,
     pub register_x: u8,
     pub register_y: u8,
     pub status: u8,
-    pub program_counter: u16,
+    program_counter: ProgramCounter,
     pub stack_pointer: u8,
     pub cycles: u64, // Total master CPU cycles consumed
 }
@@ -64,7 +98,7 @@ impl Default for CPU {
             register_x: 0,
             register_y: 0,
             status: 0b0010_0100, // Default flags set (Interrupt disable default)
-            program_counter: 0,
+            program_counter: ProgramCounter::new(),
             stack_pointer: 0xFD,
             cycles: 0,
         }
@@ -82,15 +116,17 @@ impl CPU {
     pub fn new() -> Self {
         Self::default()
     }
+    pub fn reset_progtam_counter(&mut self) {
+        self.program_counter.reset();
+    }
     pub fn step<M: CpuMemory>(&mut self, memory: &mut M) {
-        let raw_opcode = memory.cpu_read(self.program_counter);
+        let raw_opcode = memory.cpu_read(self.program_counter.get_counter());
 
         // Phase 1: Instant O(1) table lookup
         let opcode = OPCODES_LIST[raw_opcode as usize];
 
         // Advance PC past the opcode byte itself
-        self.program_counter += 1;
-        let pc_state_before_execution = self.program_counter;
+        self.program_counter.step();
 
         // Phase 2: Compute the memory address where the operand lives
         let target_address = self.get_operand_address(&opcode.mode, memory);
@@ -117,8 +153,7 @@ impl CPU {
         // Account for how many memory bytes this instruction naturally occupies
         // We adjust based on bytes fetched during address generation phase
         let bytes_consumed = (opcode.len - 1) as u16;
-        self.program_counter = pc_state_before_execution + bytes_consumed;
-
+        self.program_counter.add_bytes_consumed(bytes_consumed);
         // Add the standard hardware cycles spent to our master clock pool
         self.cycles += opcode.cycles as u64;
     }
@@ -127,18 +162,20 @@ impl CPU {
     /// Returns `None` for Implied or Accumulator modes which don't read system memory.
     fn get_operand_address<M: CpuMemory>(&self, mode: &AddressingMode, memory: &M) -> Option<u16> {
         match mode {
-            AddressingMode::Immediate => Some(self.program_counter),
+            AddressingMode::Immediate => Some(self.program_counter.get_counter()),
 
-            AddressingMode::ZeroPage => Some(memory.cpu_read(self.program_counter) as u16),
+            AddressingMode::ZeroPage => {
+                Some(memory.cpu_read(self.program_counter.get_counter()) as u16)
+            }
 
             AddressingMode::Absolute => {
-                let lo = memory.cpu_read(self.program_counter) as u16;
-                let hi = memory.cpu_read(self.program_counter + 1) as u16;
+                let lo = memory.cpu_read(self.program_counter.get_counter()) as u16;
+                let hi = memory.cpu_read(self.program_counter.get_counter() + 1) as u16;
                 Some((hi << 8) | lo)
             }
 
             AddressingMode::ZeroPageX => {
-                let base = memory.cpu_read(self.program_counter);
+                let base = memory.cpu_read(self.program_counter.get_counter());
                 let addr = base.wrapping_add(self.register_x) as u16; // 6502 zero-page wraps securely
                 Some(addr)
             }
