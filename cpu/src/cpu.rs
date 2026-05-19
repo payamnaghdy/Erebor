@@ -44,42 +44,27 @@ impl CPU {
     pub fn reset_progtam_counter(&mut self) {
         self.program_counter.reset();
     }
+
+    pub fn set_progtam_counter(&mut self, value: u16) {
+        self.program_counter.set_counter(value);
+    }
     pub fn step<M: CpuMemory>(&mut self, memory: &mut M) {
         let raw_opcode = memory.cpu_read(self.program_counter.get_counter());
 
-        // Phase 1: Instant O(1) table lookup
         let opcode = OPCODES_LIST[raw_opcode as usize];
 
-        // Advance PC past the opcode byte itself
         self.program_counter.step();
 
-        // Phase 2: Compute the memory address where the operand lives
         let target_address = self.get_operand_address(&opcode.mode, memory);
-
-        // Phase 3: Route directly to instruction behaviors by mnemonic name string
-        match opcode.mnemonic {
-            Mnemonic::LDA => {
-                let addr = target_address.expect("LDA requires a valid target memory address");
-                let value = memory.cpu_read(addr);
-                self.register_a = value;
-                self.update_nz_flags(self.register_a);
-            }
-            Mnemonic::TAX => {
-                self.register_x = self.register_a;
-                self.update_nz_flags(self.register_x);
-            }
-            Mnemonic::BRK => {
-                // Break / system interrupt handling logic
-                return;
-            }
-            _ => panic!("Instruction not implemented yet.",),
-        }
+        let runner_fn: fn(&mut Self, Option<u16>, &mut M) =
+            unsafe { std::mem::transmute(opcode.run) };
+        runner_fn(self, target_address, memory);
 
         // Account for how many memory bytes this instruction naturally occupies
         // We adjust based on bytes fetched during address generation phase
         let bytes_consumed = (opcode.len - 1) as u16;
         self.program_counter.add_bytes_consumed(bytes_consumed);
-        // Add the standard hardware cycles spent to our master clock pool
+
         self.cycles += opcode.cycles as u64;
     }
 
@@ -106,7 +91,17 @@ impl CPU {
             }
 
             AddressingMode::Implied => None,
+            AddressingMode::Relative => {
+                let offset = memory.cpu_read(self.program_counter.get_counter()) as i8;
 
+                let next_pc = self.program_counter.get_counter() + 1;
+
+                // 3. Do the signed addition: next_pc + offset
+                // We cast to i32 safely to handle jumps that cross boundaries, then back to u16
+                let target_address = (next_pc as i32 + offset as i32) as u16;
+
+                Some(target_address)
+            }
             _ => todo!("Implement remaining address modes: {:?}", mode),
         }
     }
