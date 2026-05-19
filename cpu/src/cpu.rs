@@ -1,5 +1,6 @@
+use crate::dispatch::dispatch;
 use crate::flags::StatusFlags;
-use crate::opcodes::{AddressingMode, Mnemonic, OPCODES_LIST};
+use crate::opcodes::{AddressingMode, OPCODES_LIST};
 use crate::program_counter::ProgramCounter;
 
 pub trait CpuMemory {
@@ -56,9 +57,7 @@ impl CPU {
         self.program_counter.step();
 
         let target_address = self.get_operand_address(&opcode.mode, memory);
-        let runner_fn: fn(&mut Self, Option<u16>, &mut M) =
-            unsafe { std::mem::transmute(opcode.run) };
-        runner_fn(self, target_address, memory);
+        dispatch(self, opcode.mnemonic, target_address, memory);
 
         // Account for how many memory bytes this instruction naturally occupies
         // We adjust based on bytes fetched during address generation phase

@@ -1,4 +1,4 @@
-use crate::cpu::{self, CPU};
+use crate::cpu::CPU;
 use crate::flags::StatusFlags;
 use crate::instructions::Execute;
 

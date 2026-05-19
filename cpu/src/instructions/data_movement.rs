@@ -16,7 +16,7 @@ impl Execute for LDA {
 pub struct TAX;
 
 impl Execute for TAX {
-    fn run<M: crate::cpu::CpuMemory>(cpu: &mut CPU, address: Option<u16>, memory: &mut M) {
+    fn run<M: crate::cpu::CpuMemory>(cpu: &mut CPU, _: Option<u16>, _: &mut M) {
         cpu.register_x = cpu.register_a;
         cpu.update_nz_flags(cpu.register_x);
     }
