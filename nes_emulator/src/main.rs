@@ -10,7 +10,7 @@ fn main() {
     let mut ppu = PPU::new();
 
     // Prepare a basic test instruction on the motherboard
-    use mos6502_cpu::CpuMemory;
+    use mos6502_cpu::cpu::CpuMemory;
     cpu.reset_progtam_counter();
     bus.cpu_write(0x0000, 0xA9); // LDA Immediate
     bus.cpu_write(0x0001, 0xFF); // Load 0xFF into Acc

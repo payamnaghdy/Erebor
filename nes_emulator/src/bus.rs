@@ -1,4 +1,4 @@
-use mos6502_cpu::CpuMemory;
+use mos6502_cpu::cpu::CpuMemory;
 use ricoh2c02_ppu::PpuMemory;
 
 pub struct Bus {
