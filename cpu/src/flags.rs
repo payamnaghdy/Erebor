@@ -39,3 +39,64 @@ pub trait StatusFlags {
         }
     }
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[derive(Default)]
+    struct MockCpu {
+        status: u8,
+    }
+    impl StatusFlags for MockCpu {
+        fn get_status(&self) -> u8 {
+            self.status
+        }
+        fn set_status(&mut self, status: u8) {
+            self.status = status
+        }
+    }
+
+    #[test]
+    fn test_set_and_clear_flags() {
+        let mut cpu = MockCpu::default();
+
+        cpu.set_flag(MockCpu::CARRY);
+        assert!(cpu.is_flag_set(MockCpu::CARRY));
+        assert_eq!(cpu.get_status(), 0b0000_0001);
+
+        cpu.set_flag(MockCpu::ZERO);
+        assert!(cpu.is_flag_set(MockCpu::CARRY));
+        assert!(cpu.is_flag_set(MockCpu::ZERO));
+        assert_eq!(cpu.get_status(), 0b0000_0011);
+
+        cpu.clear_flag(MockCpu::CARRY);
+        assert!(!cpu.is_flag_set(MockCpu::CARRY));
+        assert!(cpu.is_flag_set(MockCpu::ZERO));
+    }
+
+    #[test]
+    fn test_update_nz_flags_zero() {
+        let mut cpu = MockCpu::default();
+        cpu.update_nz_flags(0);
+        assert!(cpu.is_flag_set(MockCpu::ZERO));
+        assert!(!cpu.is_flag_set(MockCpu::NEGATIVE));
+    }
+
+    #[test]
+    fn test_update_nz_flags_negative() {
+        let mut cpu = MockCpu::default();
+        cpu.update_nz_flags(0b1000_0000);
+        assert!(!cpu.is_flag_set(MockCpu::ZERO));
+        assert!(cpu.is_flag_set(MockCpu::NEGATIVE));
+    }
+
+    #[test]
+    fn test_update_nz_flags_regular_number() {
+        let mut cpu = MockCpu::default();
+
+        cpu.update_nz_flags(5);
+        assert!(!cpu.is_flag_set(MockCpu::ZERO));
+        assert!(!cpu.is_flag_set(MockCpu::NEGATIVE));
+    }
+}
